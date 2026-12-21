@@ -3,6 +3,7 @@ import re
 
 import numpy as np
 import pandas as pd
+from functools import partial 
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -193,8 +194,7 @@ def build_speech_preprocessor(
     selection:
         none        - retain all features
         chi2        - select using chi-squared scores
-        mutual_info - select using mutual information
-
+                mutual_info - select using mutual information (word counts treated as discrete)
     k:
         Number of features to retain.
     """
@@ -231,7 +231,7 @@ def build_speech_preprocessor(
     elif selection == "mutual_info":
         steps.append(
             ("selection", SelectKBest(
-                score_func=mutual_info_classif,
+                score_func=partial(mutual_info_classif, discrete_features=True),
                 k=k,
             ))
         )
