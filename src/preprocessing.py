@@ -3,7 +3,7 @@ import re
 
 import numpy as np
 import pandas as pd
-from functools import partial 
+from functools import partial
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -104,7 +104,8 @@ def build_eucalyptus_preprocessor(scale=True):
 # Newspaper Churn
 
 def parse_range_midpoint(value):
-    """Convert income/fee ranges into numerical midpoints."""
+    """Convert income, fee, or age ranges into numerical midpoints."""
+
     if pd.isna(value):
         return np.nan
 
@@ -115,6 +116,10 @@ def parse_range_midpoint(value):
         return float(numbers[0]) / 2 if numbers else np.nan
 
     if "or more" in text.lower():
+        numbers = re.findall(r"\d+(?:\.\d+)?", text)
+        return float(numbers[0]) if numbers else np.nan
+
+    if "or less" in text.lower():
         numbers = re.findall(r"\d+(?:\.\d+)?", text)
         return float(numbers[0]) if numbers else np.nan
 
@@ -129,10 +134,23 @@ def parse_range_midpoint(value):
     return np.nan
 
 
-def prepare_newspaper_features(X):
-    """Remove identifiers and transform ordered range features."""
+def prepare_newspaper_features(X, age_strategy="onehot"):
+    """
+    Remove identifiers and transform ordered range features.
+
+    age_strategy:
+        onehot    - keep Age range as a categorical feature
+        midpoint  - convert Age range into a numerical midpoint/endpoint
+    """
+
+    if age_strategy not in ["onehot", "midpoint"]:
+        raise ValueError(
+            f"Unknown Age range strategy: {age_strategy}"
+        )
+
     X = X.copy()
 
+    # Remove identifier, constant, and high-cardinality address columns.
     columns_to_drop = [
         "SubscriptionID",
         "State",
@@ -144,9 +162,19 @@ def prepare_newspaper_features(X):
         errors="ignore",
     )
 
+    # Convert income and weekly fee ranges into numerical values.
     for column in ["HH Income", "weekly fee"]:
         if column in X.columns:
             X[column] = X[column].apply(parse_range_midpoint)
+
+    # ZIP codes are identifiers for geographic areas, not measurements.
+    # Convert them to categorical data instead of treating them as numbers.
+    if "Zip Code" in X.columns:
+        X["Zip Code"] = X["Zip Code"].astype(str)
+
+    # Compare categorical and numerical representations of Age range.
+    if age_strategy == "midpoint" and "Age range" in X.columns:
+        X["Age range"] = X["Age range"].apply(parse_range_midpoint)
 
     return X
 
@@ -194,7 +222,8 @@ def build_speech_preprocessor(
     selection:
         none        - retain all features
         chi2        - select using chi-squared scores
-                mutual_info - select using mutual information (word counts treated as discrete)
+        mutual_info - select using mutual information
+
     k:
         Number of features to retain.
     """
@@ -229,9 +258,22 @@ def build_speech_preprocessor(
         )
 
     elif selection == "mutual_info":
+
+        # Mutual information treats raw word counts as discrete values.
+        # A fixed random state makes the feature selection reproducible.
+        if method != "raw":
+            raise ValueError(
+                "Mutual information selection is currently configured "
+                "for raw word counts only."
+            )
+
         steps.append(
             ("selection", SelectKBest(
-                score_func=partial(mutual_info_classif, discrete_features=True),
+                score_func=partial(
+                    mutual_info_classif,
+                    discrete_features=True,
+                    random_state=42,
+                ),
                 k=k,
             ))
         )
@@ -249,23 +291,67 @@ def build_speech_preprocessor(
 
 # Parliament Voting
 
-def build_voting_preprocessor():
-    """One-hot encode all voting columns, keeping unknown as a category."""
+def replace_unknown_with_nan(X):
+    """Replace the literal 'unknown' category with missing values."""
+
+    if isinstance(X, pd.DataFrame):
+        return X.replace("unknown", np.nan)
+
+    X = np.asarray(X, dtype=object).copy()
+    X[X == "unknown"] = np.nan
+
+    return X
+
+
+def build_voting_preprocessor(unknown_strategy="category"):
+    """
+    One-hot encode all voting columns.
+
+    unknown_strategy:
+        category       - keep 'unknown' as its own category
+        most_frequent  - treat 'unknown' as missing and impute
+                         the most frequent value for each feature
+    """
+
+    if unknown_strategy not in ["category", "most_frequent"]:
+        raise ValueError(
+            f"Unknown Voting strategy: {unknown_strategy}"
+        )
 
     categorical_columns = [
         f"vote-{i:02d}"
         for i in range(1, 17)
     ]
 
+    categorical_steps = []
+
+    # Alternative strategy: replace unknown with missing values.
+    if unknown_strategy == "most_frequent":
+        categorical_steps.append(
+            (
+                "replace_unknown",
+                FunctionTransformer(
+                    replace_unknown_with_nan,
+                    validate=False,
+                ),
+            )
+        )
+
+    categorical_steps.extend([
+        (
+            "imputer",
+            SimpleImputer(strategy="most_frequent"),
+        ),
+        (
+            "onehot",
+            make_one_hot_encoder(),
+        ),
+    ])
+
     return ColumnTransformer([
         (
             "categorical",
-            Pipeline([
-                ("imputer", SimpleImputer(
-                    strategy="most_frequent",
-                )),
-                ("onehot", make_one_hot_encoder()),
-            ]),
+            Pipeline(categorical_steps),
             categorical_columns,
         ),
     ])
