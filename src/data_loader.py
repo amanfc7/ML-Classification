@@ -117,9 +117,10 @@ def load_all_datasets():
     return datasets
 
 
+
 def inspect_datasets(datasets):
-    """Print a compact overview of all loaded datasets."""
     for name, dataset in datasets.items():
+
         print("\n" + "=" * 65)
         print(f"DATASET: {name.upper()}")
         print("=" * 65)
@@ -127,24 +128,39 @@ def inspect_datasets(datasets):
         if "X_train" in dataset:
             X = dataset["X_train"]
             y = dataset["y_train"]
+            X_test = dataset["X_test"]
 
-            print(f"Training rows: {len(X)}")
-            print(f"Test rows:     {len(dataset['X_test'])}")
-            print(f"Features:      {X.shape[1]}")
-            print(f"Target:        {dataset['target']}")
-            print(f"Missing training values: {X.isna().sum().sum()}")
+            print(f"Training rows:       {len(X)}")
+            print(f"Test rows:           {len(X_test)}")
+            print(f"Training features:   {X.shape[1]}")
+            print(f"Target:              {dataset['target']}")
 
         else:
             X = dataset["X"]
             y = dataset["y"]
 
-            print(f"Rows:          {len(X)}")
-            print(f"Features:      {X.shape[1]}")
-            print(f"Target:        {dataset['target']}")
-            print(f"Missing values: {dataset['data'].isna().sum().sum()}")
+            print(f"Rows:                {len(X)}")
+            print(f"Features:            {X.shape[1]}")
+            print(f"Target:              {dataset['target']}")
+
+        # Actual missing values
+        actual_missing = X.isna().sum().sum()
+
+        print(f"Actual missing values: {actual_missing}")
+
+        # Literal unknown values
+        unknown_count = (
+            X.astype("string")
+            .eq("unknown")
+            .sum()
+            .sum()
+        )
+
+        print(f"Unknown values:        {unknown_count}")
 
         print("\nTarget distribution:")
-        print(y.value_counts(dropna=False).sort_index())
+        print(y.value_counts().sort_index())
 
         print("\nFeature types:")
         print(X.dtypes.value_counts())
+
