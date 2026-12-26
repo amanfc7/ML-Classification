@@ -1,3 +1,4 @@
+
 import numpy as np
 from functools import partial
 from sklearn.pipeline import Pipeline
@@ -20,9 +21,7 @@ from src.preprocessing import (
 from sklearn.preprocessing import FunctionTransformer
 
 
-# ============================================================
-# HELPER: CREATE A COMPLETE NAIVE BAYES PIPELINE
-# ============================================================
+# Helper: Create a complete Naive Bayes pipeline
 
 def create_nb_pipeline(preprocessor, classifier):
     """
@@ -35,9 +34,7 @@ def create_nb_pipeline(preprocessor, classifier):
     ])
 
 
-# ============================================================
-# EUCALYPTUS: GAUSSIAN NAIVE BAYES
-# ============================================================
+# Eucalyptus: Gaussian Naive Bayes
 
 def get_eucalyptus_nb_configurations():
     """
@@ -81,9 +78,7 @@ def get_eucalyptus_nb_configurations():
     return configurations
 
 
-# ============================================================
-# NEWSPAPER: CATEGORICAL NAIVE BAYES
-# ============================================================
+# Newspaper: Categorical Naive Bayes
 
 def get_newspaper_nb_configurations(X_train):
     """
@@ -144,9 +139,7 @@ def get_newspaper_nb_configurations(X_train):
     return configurations
 
 
-# ============================================================
-# SPEECH: MULTINOMIAL AND COMPLEMENT NAIVE BAYES
-# ============================================================
+# Speech: Multinomial and Complement Naive Bayes
 
 def get_speech_nb_configurations():
     """
@@ -175,13 +168,13 @@ def get_speech_nb_configurations():
 
     for representation in representations:
 
-        preprocessor = build_speech_preprocessor(
-            method=representation,
-            selection="none"
-        )
-
         # Multinomial Naive Bayes
         for alpha in alpha_values:
+
+            preprocessor = build_speech_preprocessor(
+                method=representation,
+                selection="none"
+            )
 
             classifier = MultinomialNB(
                 alpha=alpha
@@ -207,6 +200,11 @@ def get_speech_nb_configurations():
 
             for norm in [False, True]:
 
+                preprocessor = build_speech_preprocessor(
+                    method=representation,
+                    selection="none"
+                )
+
                 classifier = ComplementNB(
                     alpha=alpha,
                     norm=norm
@@ -231,9 +229,7 @@ def get_speech_nb_configurations():
     return configurations
 
 
-# ============================================================
-# PARLIAMENT VOTING: CATEGORICAL NAIVE BAYES
-# ============================================================
+# Parliament Voting: Categorical Naive Bayes
 
 def get_voting_nb_configurations():
     """
@@ -272,9 +268,7 @@ def get_voting_nb_configurations():
     return configurations
 
 
-# ============================================================
-# PUBLIC FUNCTION: GET CONFIGURATIONS FOR A DATASET
-# ============================================================
+# Public function to get configurations for any dataset
 
 def get_naive_bayes_configurations(dataset_name, X_train=None):
     """

@@ -364,6 +364,12 @@ def convert_to_dense(X):
     return np.asarray(X)
 
 
+def shift_category_codes(X):
+    """Shift encoded categories to nonnegative integer values."""
+
+    return np.asarray(X, dtype=np.int64) + 1
+
+
 def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
     """
     Prepare Newspaper features for CategoricalNB.
@@ -396,7 +402,7 @@ def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
             unknown_value=-1,
         )),
         ("shift_categories", FunctionTransformer(
-            lambda X: X + 1,
+            shift_category_codes,
             validate=False,
         )),
     ])
@@ -427,7 +433,7 @@ def build_voting_categorical_nb_preprocessor():
             unknown_value=-1,
         )),
         ("shift_categories", FunctionTransformer(
-            lambda X: X + 1,
+            shift_category_codes,
             validate=False,
         )),
     ])
