@@ -1,7 +1,9 @@
 
 from src.data_loader import load_all_datasets, inspect_datasets
 from src.exploration import run_exploration
-
+from src.classifiers.naive_bayes import (
+    get_naive_bayes_configurations
+)
 from src.preprocessing import (
     build_eucalyptus_preprocessor,
     prepare_newspaper_features,
@@ -155,6 +157,130 @@ def test_preprocessing(datasets):
     print("ALL PREPROCESSING TESTS COMPLETED!")
     print("=" * 60)
 
+def test_naive_bayes(datasets):
+
+    print("\n" + "=" * 60)
+    print("TESTING NAIVE BAYES CLASSIFIERS")
+    print("=" * 60)
+
+
+    # Eucalyptus
+
+
+    print("\n--- Eucalyptus: GaussianNB ---")
+
+    eucalyptus = datasets["eucalyptus"]
+
+    configurations = get_naive_bayes_configurations(
+        "eucalyptus"
+    )
+
+    model = configurations[0]["pipeline"]
+
+    model.fit(eucalyptus["X"], eucalyptus["y"])
+
+    predictions = model.predict(eucalyptus["X"])
+
+    print("Configurations:", len(configurations))
+    print("Model:", configurations[0]["name"])
+    print("Predictions:", len(predictions))
+
+
+    # Newspaper Churn
+
+
+    print("\n--- Newspaper: CategoricalNB ---")
+
+    newspaper = datasets["newspaper"]
+
+    configurations = get_naive_bayes_configurations(
+        "newspaper",
+        newspaper["X"]
+    )
+
+    model = configurations[0]["pipeline"]
+
+    model.fit(newspaper["X"], newspaper["y"])
+
+    predictions = model.predict(newspaper["X"])
+
+    print("Configurations:", len(configurations))
+    print("Model:", configurations[0]["name"])
+    print("Predictions:", len(predictions))
+
+
+    # Spech Authorship
+
+
+    print("\n--- Speech: MultinomialNB and ComplementNB ---")
+
+    speech = datasets["speech"]
+
+    configurations = get_naive_bayes_configurations(
+        "speech"
+    )
+
+    # Test MultinomialNB
+    multinomial = configurations[0]["pipeline"]
+
+    multinomial.fit(
+        speech["X_train"],
+        speech["y_train"]
+    )
+
+    predictions = multinomial.predict(
+        speech["X_train"]
+    )
+
+    print("MultinomialNB predictions:", len(predictions))
+
+    # Test ComplementNB
+    complement_config = next(
+        config for config in configurations
+        if config["name"].startswith("ComplementNB")
+    )
+
+    complement = complement_config["pipeline"]
+
+    complement.fit(
+        speech["X_train"],
+        speech["y_train"]
+    )
+
+    predictions = complement.predict(
+        speech["X_train"]
+    )
+
+    print("ComplementNB predictions:", len(predictions))
+    print("Total configurations:", len(configurations))
+
+    # Voting
+
+    print("\n--- Parliament Voting: CategoricalNB ---")
+
+    voting = datasets["voting"]
+
+    configurations = get_naive_bayes_configurations(
+        "voting"
+    )
+
+    model = configurations[0]["pipeline"]
+
+    model.fit(
+        voting["X_train"],
+        voting["y_train"]
+    )
+
+    predictions = model.predict(
+        voting["X_train"]
+    )
+
+    print("Configurations:", len(configurations))
+    print("Predictions:", len(predictions))
+
+    print("\n" + "=" * 60)
+    print("NAIVE BAYES PIPELINE TESTS COMPLETED!")
+    print("=" * 60)
 
 def main():
 
@@ -172,6 +298,7 @@ def main():
 
     test_preprocessing(datasets)
 
+    test_naive_bayes(datasets)
 
 if __name__ == "__main__":
     main()

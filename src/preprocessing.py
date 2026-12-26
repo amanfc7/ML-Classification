@@ -3,31 +3,36 @@ import re
 
 import numpy as np
 import pandas as pd
+
 from functools import partial
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
+
 from sklearn.preprocessing import (
     OneHotEncoder,
     StandardScaler,
     FunctionTransformer,
     Normalizer,
     KBinsDiscretizer,
-    OrdinalEncoder
+    OrdinalEncoder,
 )
+
 from sklearn.feature_selection import (
     SelectKBest,
     chi2,
     mutual_info_classif,
 )
+
 from sklearn.feature_extraction.text import TfidfTransformer
 
 
-# General Helpers
+# General preprocessing helpers
 
 def make_one_hot_encoder():
     """Create an encoder compatible with different sklearn versions."""
+
     return OneHotEncoder(
         handle_unknown="ignore",
         sparse_output=True,
@@ -35,7 +40,8 @@ def make_one_hot_encoder():
 
 
 def make_numeric_pipeline(scale=True):
-    """Numerical imputation and optional scaling."""
+    """Impute missing numerical values and optionally scale features."""
+
     steps = [
         ("imputer", SimpleImputer(
             strategy="median",
@@ -50,7 +56,8 @@ def make_numeric_pipeline(scale=True):
 
 
 def make_categorical_pipeline():
-    """Categorical imputation and one-hot encoding."""
+    """Impute missing categorical values and apply one-hot encoding."""
+
     return Pipeline([
         ("imputer", SimpleImputer(
             strategy="most_frequent",
@@ -59,10 +66,10 @@ def make_categorical_pipeline():
     ])
 
 
-# Eucalyptus dataset
+# Eucalyptus preprocessing
 
 def build_eucalyptus_preprocessor(scale=True):
-    """Preprocessing for the Eucalyptus dataset."""
+    """Build the preprocessing pipeline for Eucalyptus."""
 
     categorical_columns = [
         "Abbrev",
@@ -103,7 +110,7 @@ def build_eucalyptus_preprocessor(scale=True):
     ])
 
 
-# Newspaper Churn
+# Newspaper Churn preprocessing
 
 def parse_range_midpoint(value):
     """Convert income, fee, or age ranges into numerical midpoints."""
@@ -142,7 +149,7 @@ def prepare_newspaper_features(X, age_strategy="onehot"):
 
     age_strategy:
         onehot    - keep Age range as a categorical feature
-        midpoint  - convert Age range into a numerical midpoint/endpoint
+        midpoint  - convert Age range into a numerical midpoint
     """
 
     if age_strategy not in ["onehot", "midpoint"]:
@@ -152,7 +159,6 @@ def prepare_newspaper_features(X, age_strategy="onehot"):
 
     X = X.copy()
 
-    # Remove identifier, constant, and high-cardinality address columns.
     columns_to_drop = [
         "SubscriptionID",
         "State",
@@ -164,17 +170,13 @@ def prepare_newspaper_features(X, age_strategy="onehot"):
         errors="ignore",
     )
 
-    # Convert income and weekly fee ranges into numerical values.
     for column in ["HH Income", "weekly fee"]:
         if column in X.columns:
             X[column] = X[column].apply(parse_range_midpoint)
 
-    # ZIP codes are identifiers for geographic areas, not measurements.
-    # Convert them to categorical data instead of treating them as numbers.
     if "Zip Code" in X.columns:
         X["Zip Code"] = X["Zip Code"].astype(str)
 
-    # Compare categorical and numerical representations of Age range.
     if age_strategy == "midpoint" and "Age range" in X.columns:
         X["Age range"] = X["Age range"].apply(parse_range_midpoint)
 
@@ -206,7 +208,7 @@ def build_newspaper_preprocessor(X, scale=True):
     ])
 
 
-# Speech Authorship
+# Speech Authorship preprocessing
 
 def build_speech_preprocessor(
     method="raw",
@@ -214,7 +216,7 @@ def build_speech_preprocessor(
     k=1000,
 ):
     """
-    Speech feature transformations and optional feature selection.
+    Transform word-count features and optionally select features.
 
     method:
         raw       - original word counts
@@ -232,8 +234,6 @@ def build_speech_preprocessor(
 
     steps = []
 
-    # Representation / preprocessing
-
     if method == "normalize":
         steps.append(
             ("normalize", Normalizer(norm="l2"))
@@ -249,8 +249,6 @@ def build_speech_preprocessor(
             f"Unknown Speech preprocessing method: {method}"
         )
 
-    # Optional feature selection
-
     if selection == "chi2":
         steps.append(
             ("selection", SelectKBest(
@@ -261,8 +259,6 @@ def build_speech_preprocessor(
 
     elif selection == "mutual_info":
 
-        # Mutual information treats raw word counts as discrete values.
-        # A fixed random state makes the feature selection reproducible.
         if method != "raw":
             raise ValueError(
                 "Mutual information selection is currently configured "
@@ -291,10 +287,10 @@ def build_speech_preprocessor(
     return Pipeline(steps)
 
 
-# Parliament Voting
+# Parliament Voting preprocessing
 
 def replace_unknown_with_nan(X):
-    """Replace the literal 'unknown' category with missing values."""
+    """Replace the literal unknown category with missing values."""
 
     if isinstance(X, pd.DataFrame):
         return X.replace("unknown", np.nan)
@@ -307,12 +303,11 @@ def replace_unknown_with_nan(X):
 
 def build_voting_preprocessor(unknown_strategy="category"):
     """
-    One-hot encode all voting columns.
+    One-hot encode the voting features.
 
     unknown_strategy:
-        category       - keep 'unknown' as its own category
-        most_frequent  - treat 'unknown' as missing and impute
-                         the most frequent value for each feature
+        category      - keep unknown as its own category
+        most_frequent - treat unknown as missing and impute it
     """
 
     if unknown_strategy not in ["category", "most_frequent"]:
@@ -327,7 +322,6 @@ def build_voting_preprocessor(unknown_strategy="category"):
 
     categorical_steps = []
 
-    # Alternative strategy: replace unknown with missing values.
     if unknown_strategy == "most_frequent":
         categorical_steps.append(
             (
@@ -359,13 +353,11 @@ def build_voting_preprocessor(unknown_strategy="category"):
     ])
 
 
-# Naive Bayes Pre-processing
+# Naive Bayes preprocessing helpers
 
 def convert_to_dense(X):
-    """
-    Convert sparse matrices to dense arrays.
-    GaussianNB requires dense input.
-    """
+    """Convert sparse matrices into dense arrays for GaussianNB."""
+
     if hasattr(X, "toarray"):
         return X.toarray()
 
@@ -374,10 +366,10 @@ def convert_to_dense(X):
 
 def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
     """
-    Preprocessor for CategoricalNB on Newspaper Churn.
+    Prepare Newspaper features for CategoricalNB.
 
-    Numerical columns are discretised into ordinal bins.
-    Categorical columns are encoded as nonnegative integers.
+    Numerical features are discretised into quantile-based bins.
+    Categorical features are encoded as nonnegative integers.
     """
 
     numeric_columns = X.select_dtypes(
@@ -393,44 +385,57 @@ def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
         ("discretizer", KBinsDiscretizer(
             n_bins=n_bins,
             encode="ordinal",
-            strategy="quantile"
-        ))
+            strategy="quantile",
+        )),
     ])
 
     categorical_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")),
         ("encoder", OrdinalEncoder(
             handle_unknown="use_encoded_value",
-            unknown_value=0
-        ))
+            unknown_value=-1,
+        )),
+        ("shift_categories", FunctionTransformer(
+            lambda X: X + 1,
+            validate=False,
+        )),
     ])
 
     return ColumnTransformer([
         ("numeric", numeric_pipeline, numeric_columns),
-        ("categorical", categorical_pipeline, categorical_columns)
+        ("categorical", categorical_pipeline, categorical_columns),
     ])
 
 
 def build_voting_categorical_nb_preprocessor():
     """
-    Preprocessor for CategoricalNB on Parliament Voting.
+    Prepare Parliament Voting features for CategoricalNB.
 
-    Each vote feature is encoded independently.
-    'unknown' remains an ordinary category.
+    Each vote column is encoded independently.
+    The unknown value remains a separate category.
     """
 
     categorical_columns = [
-        f"vote-{i:02d}" for i in range(1, 17)
+        f"vote-{i:02d}"
+        for i in range(1, 17)
     ]
 
+    categorical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OrdinalEncoder(
+            handle_unknown="use_encoded_value",
+            unknown_value=-1,
+        )),
+        ("shift_categories", FunctionTransformer(
+            lambda X: X + 1,
+            validate=False,
+        )),
+    ])
+
     return ColumnTransformer([
-        ("categorical", Pipeline([
-            ("imputer", SimpleImputer(
-                strategy="most_frequent"
-            )),
-            ("encoder", OrdinalEncoder(
-                handle_unknown="use_encoded_value",
-                unknown_value=0
-            ))
-        ]), categorical_columns)
+        (
+            "categorical",
+            categorical_pipeline,
+            categorical_columns,
+        ),
     ])
