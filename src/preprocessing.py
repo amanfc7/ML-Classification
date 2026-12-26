@@ -13,6 +13,8 @@ from sklearn.preprocessing import (
     StandardScaler,
     FunctionTransformer,
     Normalizer,
+    KBinsDiscretizer,
+    OrdinalEncoder
 )
 from sklearn.feature_selection import (
     SelectKBest,
@@ -354,4 +356,81 @@ def build_voting_preprocessor(unknown_strategy="category"):
             Pipeline(categorical_steps),
             categorical_columns,
         ),
+    ])
+
+
+# Naive Bayes Pre-processing
+
+def convert_to_dense(X):
+    """
+    Convert sparse matrices to dense arrays.
+    GaussianNB requires dense input.
+    """
+    if hasattr(X, "toarray"):
+        return X.toarray()
+
+    return np.asarray(X)
+
+
+def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
+    """
+    Preprocessor for CategoricalNB on Newspaper Churn.
+
+    Numerical columns are discretised into ordinal bins.
+    Categorical columns are encoded as nonnegative integers.
+    """
+
+    numeric_columns = X.select_dtypes(
+        include=["number"]
+    ).columns.tolist()
+
+    categorical_columns = X.select_dtypes(
+        include=["object", "category", "bool"]
+    ).columns.tolist()
+
+    numeric_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("discretizer", KBinsDiscretizer(
+            n_bins=n_bins,
+            encode="ordinal",
+            strategy="quantile"
+        ))
+    ])
+
+    categorical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OrdinalEncoder(
+            handle_unknown="use_encoded_value",
+            unknown_value=0
+        ))
+    ])
+
+    return ColumnTransformer([
+        ("numeric", numeric_pipeline, numeric_columns),
+        ("categorical", categorical_pipeline, categorical_columns)
+    ])
+
+
+def build_voting_categorical_nb_preprocessor():
+    """
+    Preprocessor for CategoricalNB on Parliament Voting.
+
+    Each vote feature is encoded independently.
+    'unknown' remains an ordinary category.
+    """
+
+    categorical_columns = [
+        f"vote-{i:02d}" for i in range(1, 17)
+    ]
+
+    return ColumnTransformer([
+        ("categorical", Pipeline([
+            ("imputer", SimpleImputer(
+                strategy="most_frequent"
+            )),
+            ("encoder", OrdinalEncoder(
+                handle_unknown="use_encoded_value",
+                unknown_value=0
+            ))
+        ]), categorical_columns)
     ])
