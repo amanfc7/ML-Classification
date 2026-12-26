@@ -4,6 +4,7 @@ from src.exploration import run_exploration
 from src.classifiers.naive_bayes import (
     get_naive_bayes_configurations
 )
+from src.classifiers.svm import get_svm_configurations
 from src.preprocessing import (
     build_eucalyptus_preprocessor,
     prepare_newspaper_features,
@@ -81,7 +82,6 @@ def test_preprocessing(datasets):
     print("After preparation:", X_raw_midpoint.shape)
     print("Transformed shape:", X_midpoint.shape)
 
-  
     # Speech Authorship
 
     print("\n--- Speech Authorship ---")
@@ -113,7 +113,6 @@ def test_preprocessing(datasets):
             f"{method}, {selection}, k={k}: {X.shape}"
         )
 
-   
     # Parliament Voting
 
     print("\n--- Parliament Voting ---")
@@ -150,12 +149,12 @@ def test_preprocessing(datasets):
     print("Original shape:", voting["X_train"].shape)
     print("Transformed shape:", X_imputed.shape)
 
-
     # Finished
 
     print("\n" + "=" * 60)
     print("ALL PREPROCESSING TESTS COMPLETED!")
     print("=" * 60)
+
 
 def test_naive_bayes(datasets):
 
@@ -163,9 +162,7 @@ def test_naive_bayes(datasets):
     print("TESTING NAIVE BAYES CLASSIFIERS")
     print("=" * 60)
 
-
     # Eucalyptus
-
 
     print("\n--- Eucalyptus: GaussianNB ---")
 
@@ -185,9 +182,7 @@ def test_naive_bayes(datasets):
     print("Model:", configurations[0]["name"])
     print("Predictions:", len(predictions))
 
-
     # Newspaper Churn
-
 
     print("\n--- Newspaper: CategoricalNB ---")
 
@@ -208,9 +203,7 @@ def test_naive_bayes(datasets):
     print("Model:", configurations[0]["name"])
     print("Predictions:", len(predictions))
 
-
-    # Spech Authorship
-
+    # Speech Authorship
 
     print("\n--- Speech: MultinomialNB and ComplementNB ---")
 
@@ -221,6 +214,7 @@ def test_naive_bayes(datasets):
     )
 
     # Test MultinomialNB
+
     multinomial = configurations[0]["pipeline"]
 
     multinomial.fit(
@@ -235,6 +229,7 @@ def test_naive_bayes(datasets):
     print("MultinomialNB predictions:", len(predictions))
 
     # Test ComplementNB
+
     complement_config = next(
         config for config in configurations
         if config["name"].startswith("ComplementNB")
@@ -282,6 +277,46 @@ def test_naive_bayes(datasets):
     print("NAIVE BAYES PIPELINE TESTS COMPLETED!")
     print("=" * 60)
 
+
+def test_svm_configurations(datasets):
+
+    print("\n" + "=" * 60)
+    print("TESTING SVM CLASSIFIERS")
+    print("=" * 60)
+
+    for name, dataset in datasets.items():
+
+        print(f"\n--- {name.upper()} ---")
+
+        if name in ["speech", "voting"]:
+            X = dataset["X_train"]
+            y = dataset["y_train"]
+        else:
+            X = dataset["X"]
+            y = dataset["y"]
+
+        if name == "newspaper":
+            configurations = get_svm_configurations(name, X)
+        else:
+            configurations = get_svm_configurations(name)
+
+        for config in configurations:
+
+            model = config["pipeline"]
+
+            model.fit(X, y)
+
+            predictions = model.predict(X)
+
+            assert len(predictions) == len(y)
+
+            print(f"OK: {config['name']}")
+
+    print("\n" + "=" * 60)
+    print("ALL SVM CONFIGURATIONS PASSED!")
+    print("=" * 60)
+
+
 def main():
 
     print("Loading machine learning datasets...")
@@ -299,6 +334,9 @@ def main():
     test_preprocessing(datasets)
 
     test_naive_bayes(datasets)
+
+    test_svm_configurations(datasets)
+
 
 if __name__ == "__main__":
     main()

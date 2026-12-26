@@ -10,6 +10,7 @@ from src.preprocessing import (
     build_newspaper_preprocessor,
     build_speech_preprocessor,
     build_voting_preprocessor,
+    FunctionTransformer
 )
 
 
@@ -68,15 +69,13 @@ def get_newspaper_svm_configurations(X_train):
             scale=True,
         )
 
-        preparation_step = Pipeline([
-            (
-                "feature_preparation",
-                partial(
-                    prepare_newspaper_features,
-                    age_strategy=age_strategy,
-                ),
-            )
-        ])
+        preparation_step = FunctionTransformer(
+            partial(
+                prepare_newspaper_features,
+                age_strategy=age_strategy,
+            ),
+            validate=False,
+        )
 
         for C in [0.1, 1.0, 10.0]:
 
