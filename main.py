@@ -158,6 +158,7 @@ def test_preprocessing(datasets):
     print("=" * 60)
 
 
+
 def test_naive_bayes(datasets):
 
     print("\n" + "=" * 60)
@@ -166,18 +167,17 @@ def test_naive_bayes(datasets):
 
     # Eucalyptus
 
-    print("\n--- Eucalyptus: GaussianNB ---")
+    print("\n--- Eucalyptus: GaussianNB and CategoricalNB ---")
 
     eucalyptus = datasets["eucalyptus"]
 
     configurations = get_naive_bayes_configurations(
-        "eucalyptus"
+        "eucalyptus",
+        X_train=eucalyptus["X"],
     )
 
     model = configurations[0]["pipeline"]
-
     model.fit(eucalyptus["X"], eucalyptus["y"])
-
     predictions = model.predict(eucalyptus["X"])
 
     print("Configurations:", len(configurations))
@@ -192,13 +192,11 @@ def test_naive_bayes(datasets):
 
     configurations = get_naive_bayes_configurations(
         "newspaper",
-        newspaper["X"]
+        X_train=newspaper["X"],
     )
 
     model = configurations[0]["pipeline"]
-
     model.fit(newspaper["X"], newspaper["y"])
-
     predictions = model.predict(newspaper["X"])
 
     print("Configurations:", len(configurations))
@@ -211,26 +209,13 @@ def test_naive_bayes(datasets):
 
     speech = datasets["speech"]
 
-    configurations = get_naive_bayes_configurations(
-        "speech"
-    )
-
-    # Test MultinomialNB
+    configurations = get_naive_bayes_configurations("speech")
 
     multinomial = configurations[0]["pipeline"]
-
-    multinomial.fit(
-        speech["X_train"],
-        speech["y_train"]
-    )
-
-    predictions = multinomial.predict(
-        speech["X_train"]
-    )
+    multinomial.fit(speech["X_train"], speech["y_train"])
+    predictions = multinomial.predict(speech["X_train"])
 
     print("MultinomialNB predictions:", len(predictions))
-
-    # Test ComplementNB
 
     complement_config = next(
         config for config in configurations
@@ -238,39 +223,23 @@ def test_naive_bayes(datasets):
     )
 
     complement = complement_config["pipeline"]
-
-    complement.fit(
-        speech["X_train"],
-        speech["y_train"]
-    )
-
-    predictions = complement.predict(
-        speech["X_train"]
-    )
+    complement.fit(speech["X_train"], speech["y_train"])
+    predictions = complement.predict(speech["X_train"])
 
     print("ComplementNB predictions:", len(predictions))
     print("Total configurations:", len(configurations))
 
-    # Voting
+    # Parliament Voting
 
     print("\n--- Parliament Voting: CategoricalNB ---")
 
     voting = datasets["voting"]
 
-    configurations = get_naive_bayes_configurations(
-        "voting"
-    )
+    configurations = get_naive_bayes_configurations("voting")
 
     model = configurations[0]["pipeline"]
-
-    model.fit(
-        voting["X_train"],
-        voting["y_train"]
-    )
-
-    predictions = model.predict(
-        voting["X_train"]
-    )
+    model.fit(voting["X_train"], voting["y_train"])
+    predictions = model.predict(voting["X_train"])
 
     print("Configurations:", len(configurations))
     print("Predictions:", len(predictions))
@@ -278,6 +247,7 @@ def test_naive_bayes(datasets):
     print("\n" + "=" * 60)
     print("NAIVE BAYES PIPELINE TESTS COMPLETED!")
     print("=" * 60)
+
 
 
 def test_svm_configurations(datasets):

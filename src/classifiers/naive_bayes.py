@@ -1,6 +1,5 @@
-
-import numpy as np
 from functools import partial
+
 from sklearn.pipeline import Pipeline
 from sklearn.naive_bayes import (
     GaussianNB,
@@ -8,278 +7,464 @@ from sklearn.naive_bayes import (
     MultinomialNB,
     ComplementNB,
 )
+from sklearn.preprocessing import FunctionTransformer
 
 from src.preprocessing import (
     build_eucalyptus_preprocessor,
+    build_eucalyptus_categorical_nb_preprocessor,
     build_newspaper_categorical_nb_preprocessor,
     build_speech_preprocessor,
     build_voting_categorical_nb_preprocessor,
     prepare_newspaper_features,
     convert_to_dense,
+    replace_unknown_with_nan,
 )
-
-from sklearn.preprocessing import FunctionTransformer
 
 
 # Helper: Create a complete Naive Bayes pipeline
 
+
 def create_nb_pipeline(preprocessor, classifier):
-    """
-    Combine preprocessing and a Naive Bayes classifier.
-    """
+    """Combine preprocessing and a Naive Bayes classifier."""
 
     return Pipeline([
         ("preprocessing", preprocessor),
-        ("classifier", classifier)
+        ("classifier", classifier),
     ])
 
 
-# Eucalyptus: Gaussian Naive Bayes
+# Eucalyptus: GaussianNB and CategoricalNB
 
-def get_eucalyptus_nb_configurations():
+
+def get_eucalyptus_nb_configurations(X_train):
     """
-    GaussianNB configurations for Eucalyptus.
+    Configurations for Eucalyptus.
+
+    GaussianNB:
+        - Compare scaling on/off.
+        - Compare several var_smoothing values.
+
+    CategoricalNB:
+        - Discretise numerical features.
+        - Compare different numbers of bins and alpha values.
     """
 
     configurations = []
+
+    # GaussianNB configurations
 
     smoothing_values = [
+        1e-12,
         1e-10,
-        1e-9,
         1e-8,
-        1e-7,
+        1e-6,
+        1e-4,
+        1e-3,
     ]
 
-    for value in smoothing_values:
+    for scale in [True, False]:
 
-        preprocessor = Pipeline([
-            ("features", build_eucalyptus_preprocessor(scale=True)),
-            ("dense", FunctionTransformer(
-                convert_to_dense,
-                validate=False
-            ))
-        ])
+        for value in smoothing_values:
 
-        classifier = GaussianNB(
-            var_smoothing=value
-        )
-
-        configurations.append({
-            "name": f"GaussianNB_var_smoothing_{value}",
-            "pipeline": create_nb_pipeline(
-                preprocessor,
-                classifier
-            ),
-            "parameters": {
-                "var_smoothing": value
-            }
-        })
-
-    return configurations
-
-
-# Newspaper: Categorical Naive Bayes
-
-def get_newspaper_nb_configurations(X_train):
-    """
-    CategoricalNB configurations for Newspaper Churn.
-
-    The deterministic feature preparation is included in the
-    pipeline so that the pipeline accepts the original X data.
-    """
-
-    configurations = []
-
-    alpha_values = [0.1, 0.5, 1.0, 2.0]
-    age_strategies = ["onehot", "midpoint"]
-
-    for age_strategy in age_strategies:
-
-        X_prepared = prepare_newspaper_features(
-            X_train,
-            age_strategy=age_strategy
-        )
-
-        for alpha in alpha_values:
-
-            preprocessor = build_newspaper_categorical_nb_preprocessor(
-                X_prepared,
-                n_bins=5
-            )
-
-            preparation_step = FunctionTransformer(
-                partial(
-                    prepare_newspaper_features,
-                    age_strategy=age_strategy
+            preprocessor = Pipeline([
+                (
+                    "features",
+                    build_eucalyptus_preprocessor(scale=scale),
                 ),
-                validate=False
-            )
-
-            classifier = CategoricalNB(alpha=alpha)
-
-            pipeline = Pipeline([
-                ("feature_preparation", preparation_step),
-                ("preprocessing", preprocessor),
-                ("classifier", classifier)
+                (
+                    "dense",
+                    FunctionTransformer(
+                        convert_to_dense,
+                        validate=False,
+                    ),
+                ),
             ])
+
+            classifier = GaussianNB(
+                var_smoothing=value,
+            )
 
             configurations.append({
                 "name": (
-                    f"CategoricalNB_age_{age_strategy}"
+                    f"GaussianNB_scale_{scale}"
+                    f"_var_smoothing_{value}"
+                ),
+                "pipeline": create_nb_pipeline(
+                    preprocessor,
+                    classifier,
+                ),
+                "parameters": {
+                    "classifier": "GaussianNB",
+                    "scale": scale,
+                    "var_smoothing": value,
+                },
+            })
+
+    # CategoricalNB configurations
+
+    categorical_alpha_values = [
+        0.1,
+        1.0,
+        10.0,
+    ]
+
+    bin_values = [
+        3,
+        5,
+        8,
+    ]
+
+    for n_bins in bin_values:
+
+        preprocessor = build_eucalyptus_categorical_nb_preprocessor(
+            X_train,
+            n_bins=n_bins,
+        )
+
+        for alpha in categorical_alpha_values:
+
+            classifier = CategoricalNB(
+                alpha=alpha,
+                fit_prior=True,
+            )
+
+            configurations.append({
+                "name": (
+                    f"CategoricalNB_bins_{n_bins}"
                     f"_alpha_{alpha}"
                 ),
-                "pipeline": pipeline,
+                "pipeline": create_nb_pipeline(
+                    preprocessor,
+                    classifier,
+                ),
                 "parameters": {
+                    "classifier": "CategoricalNB",
+                    "n_bins": n_bins,
                     "alpha": alpha,
-                    "age_strategy": age_strategy,
-                    "n_bins": 5
-                }
+                    "fit_prior": True,
+                },
             })
 
     return configurations
 
 
-# Speech: Multinomial and Complement Naive Bayes
+# Newspaper: CategoricalNB
+
+
+def get_newspaper_nb_configurations(X_train):
+    """
+    CategoricalNB configurations for Newspaper Churn.
+
+    Compare:
+        - Age range as a categorical or numerical feature.
+        - Different numbers of numerical bins.
+        - Different smoothing values.
+        - Learned or uniform class priors.
+    """
+
+    configurations = []
+
+    alpha_values = [
+        0.01,
+        0.1,
+        1.0,
+        5.0,
+        10.0,
+    ]
+
+    age_strategies = [
+        "onehot",
+        "midpoint",
+    ]
+
+    bin_values = [
+        3,
+        5,
+        8,
+    ]
+
+    fit_prior_values = [
+        True,
+        False,
+    ]
+
+    for age_strategy in age_strategies:
+
+        X_prepared = prepare_newspaper_features(
+            X_train,
+            age_strategy=age_strategy,
+        )
+
+        for n_bins in bin_values:
+
+            preprocessor = build_newspaper_categorical_nb_preprocessor(
+                X_prepared,
+                n_bins=n_bins,
+            )
+
+            preparation_step = FunctionTransformer(
+                partial(
+                    prepare_newspaper_features,
+                    age_strategy=age_strategy,
+                ),
+                validate=False,
+            )
+
+            for alpha in alpha_values:
+
+                for fit_prior in fit_prior_values:
+
+                    classifier = CategoricalNB(
+                        alpha=alpha,
+                        fit_prior=fit_prior,
+                    )
+
+                    pipeline = Pipeline([
+                        ("feature_preparation", preparation_step),
+                        ("preprocessing", preprocessor),
+                        ("classifier", classifier),
+                    ])
+
+                    configurations.append({
+                        "name": (
+                            f"CategoricalNB_age_{age_strategy}"
+                            f"_bins_{n_bins}"
+                            f"_alpha_{alpha}"
+                            f"_fit_prior_{fit_prior}"
+                        ),
+                        "pipeline": pipeline,
+                        "parameters": {
+                            "classifier": "CategoricalNB",
+                            "alpha": alpha,
+                            "age_strategy": age_strategy,
+                            "n_bins": n_bins,
+                            "fit_prior": fit_prior,
+                        },
+                    })
+
+    return configurations
+
+
+# Speech: MultinomialNB and ComplementNB
+
 
 def get_speech_nb_configurations():
     """
     MultinomialNB and ComplementNB configurations for Speech.
 
     Compare:
-    - Raw word counts
-    - TF-IDF
-
-    ComplementNB additionally compares norm=True and norm=False.
+        - Raw word counts.
+        - L2-normalised word counts.
+        - TF-IDF.
+        - Different alpha values.
+        - Different class-prior settings.
+        - ComplementNB norm=True/False.
     """
 
     configurations = []
 
     alpha_values = [
+        0.01,
         0.1,
         0.5,
         1.0,
-        2.0,
+        5.0,
+        10.0,
     ]
 
     representations = [
         "raw",
+        "normalize",
         "tfidf",
+    ]
+
+    fit_prior_values = [
+        True,
+        False,
     ]
 
     for representation in representations:
 
-        # Multinomial Naive Bayes
+        preprocessor = build_speech_preprocessor(
+            method=representation,
+            selection="none",
+        )
+
+        # MultinomialNB
+
         for alpha in alpha_values:
 
-            preprocessor = build_speech_preprocessor(
-                method=representation,
-                selection="none"
-            )
+            for fit_prior in fit_prior_values:
 
-            classifier = MultinomialNB(
-                alpha=alpha
-            )
-
-            configurations.append({
-                "name": (
-                    f"MultinomialNB_{representation}"
-                    f"_alpha_{alpha}"
-                ),
-                "pipeline": create_nb_pipeline(
-                    preprocessor,
-                    classifier
-                ),
-                "parameters": {
-                    "alpha": alpha,
-                    "representation": representation
-                }
-            })
-
-        # Complement Naive Bayes
-        for alpha in alpha_values:
-
-            for norm in [False, True]:
-
-                preprocessor = build_speech_preprocessor(
-                    method=representation,
-                    selection="none"
-                )
-
-                classifier = ComplementNB(
+                classifier = MultinomialNB(
                     alpha=alpha,
-                    norm=norm
+                    fit_prior=fit_prior,
                 )
 
                 configurations.append({
                     "name": (
-                        f"ComplementNB_{representation}"
-                        f"_alpha_{alpha}_norm_{norm}"
+                        f"MultinomialNB_{representation}"
+                        f"_alpha_{alpha}"
+                        f"_fit_prior_{fit_prior}"
                     ),
                     "pipeline": create_nb_pipeline(
                         preprocessor,
-                        classifier
+                        classifier,
                     ),
                     "parameters": {
+                        "classifier": "MultinomialNB",
                         "alpha": alpha,
-                        "norm": norm,
-                        "representation": representation
-                    }
+                        "representation": representation,
+                        "fit_prior": fit_prior,
+                    },
                 })
+
+        # ComplementNB
+
+        for alpha in alpha_values:
+
+            for norm in [False, True]:
+
+                for fit_prior in fit_prior_values:
+
+                    classifier = ComplementNB(
+                        alpha=alpha,
+                        norm=norm,
+                        fit_prior=fit_prior,
+                    )
+
+                    configurations.append({
+                        "name": (
+                            f"ComplementNB_{representation}"
+                            f"_alpha_{alpha}"
+                            f"_norm_{norm}"
+                            f"_fit_prior_{fit_prior}"
+                        ),
+                        "pipeline": create_nb_pipeline(
+                            preprocessor,
+                            classifier,
+                        ),
+                        "parameters": {
+                            "classifier": "ComplementNB",
+                            "alpha": alpha,
+                            "norm": norm,
+                            "representation": representation,
+                            "fit_prior": fit_prior,
+                        },
+                    })
 
     return configurations
 
 
-# Parliament Voting: Categorical Naive Bayes
+# Parliament Voting: CategoricalNB
+
 
 def get_voting_nb_configurations():
     """
     CategoricalNB configurations for Parliament Voting.
+
+    Compare:
+        - Different smoothing values.
+        - Keeping unknown as its own category or imputing it.
+        - Learned or uniform class priors.
     """
 
     configurations = []
 
     alpha_values = [
+        0.01,
+        0.05,
         0.1,
+        0.25,
         0.5,
         1.0,
         2.0,
+        5.0,
+        10.0,
     ]
 
-    for alpha in alpha_values:
+    unknown_strategies = [
+        "category",
+        "most_frequent",
+    ]
 
-        preprocessor = build_voting_categorical_nb_preprocessor()
+    fit_prior_values = [
+        True,
+        False,
+    ]
 
-        classifier = CategoricalNB(
-            alpha=alpha
-        )
+    for unknown_strategy in unknown_strategies:
 
-        configurations.append({
-            "name": f"CategoricalNB_alpha_{alpha}",
-            "pipeline": create_nb_pipeline(
-                preprocessor,
-                classifier
-            ),
-            "parameters": {
-                "alpha": alpha,
-                "unknown_strategy": "category"
-            }
-        })
+        for alpha in alpha_values:
+
+            for fit_prior in fit_prior_values:
+
+                categorical_preprocessor = (
+                    build_voting_categorical_nb_preprocessor()
+                )
+
+                if unknown_strategy == "most_frequent":
+
+                    preprocessor = Pipeline([
+                        (
+                            "replace_unknown",
+                            FunctionTransformer(
+                                replace_unknown_with_nan,
+                                validate=False,
+                            ),
+                        ),
+                        (
+                            "categorical",
+                            categorical_preprocessor,
+                        ),
+                    ])
+
+                else:
+                    preprocessor = categorical_preprocessor
+
+                classifier = CategoricalNB(
+                    alpha=alpha,
+                    fit_prior=fit_prior,
+                )
+
+                configurations.append({
+                    "name": (
+                        f"CategoricalNB_unknown_{unknown_strategy}"
+                        f"_alpha_{alpha}"
+                        f"_fit_prior_{fit_prior}"
+                    ),
+                    "pipeline": create_nb_pipeline(
+                        preprocessor,
+                        classifier,
+                    ),
+                    "parameters": {
+                        "classifier": "CategoricalNB",
+                        "alpha": alpha,
+                        "unknown_strategy": unknown_strategy,
+                        "fit_prior": fit_prior,
+                    },
+                })
 
     return configurations
 
 
 # Public function to get configurations for any dataset
 
+
 def get_naive_bayes_configurations(dataset_name, X_train=None):
-    """
-    Return all Naive Bayes experiment configurations
-    for the requested dataset.
-    """
+    """Return all Naive Bayes configurations for the requested dataset."""
 
     if dataset_name == "eucalyptus":
-        return get_eucalyptus_nb_configurations()
+
+        if X_train is None:
+            raise ValueError(
+                "X_train is required for Eucalyptus configurations."
+            )
+
+        return get_eucalyptus_nb_configurations(X_train)
 
     elif dataset_name == "newspaper":
+
         if X_train is None:
             raise ValueError(
                 "X_train is required for Newspaper configurations."

@@ -29,6 +29,7 @@ from sklearn.feature_extraction.text import TfidfTransformer
 
 # General preprocessing helpers
 
+
 def make_one_hot_encoder():
     """Create a OneHotEncoder (requires scikit-learn >= 1.2)."""
 
@@ -42,10 +43,13 @@ def make_numeric_pipeline(scale=True):
     """Impute missing numerical values and optionally scale features."""
 
     steps = [
-        ("imputer", SimpleImputer(
-            strategy="median",
-            add_indicator=True,
-        ))
+        (
+            "imputer",
+            SimpleImputer(
+                strategy="median",
+                add_indicator=True,
+            ),
+        )
     ]
 
     if scale:
@@ -58,58 +62,119 @@ def make_categorical_pipeline():
     """Impute missing categorical values and apply one-hot encoding."""
 
     return Pipeline([
-        ("imputer", SimpleImputer(
-            strategy="most_frequent",
-        )),
+        (
+            "imputer",
+            SimpleImputer(strategy="most_frequent"),
+        ),
         ("onehot", make_one_hot_encoder()),
     ])
 
 
 # Eucalyptus preprocessing
 
+
+EUCALYPTUS_CATEGORICAL_COLUMNS = [
+    "Abbrev",
+    "Rep",
+    "Locality",
+    "Map_Ref",
+    "Latitude",
+    "Sp",
+]
+
+EUCALYPTUS_NUMERIC_COLUMNS = [
+    "Altitude",
+    "Rainfall",
+    "Frosts",
+    "Year",
+    "PMCno",
+    "DBH",
+    "Ht",
+    "Surv",
+    "Vig",
+    "Ins_res",
+    "Stem_Fm",
+    "Crown_Fm",
+    "Brnch_Fm",
+]
+
+
 def build_eucalyptus_preprocessor(scale=True):
-    """Build the preprocessing pipeline for Eucalyptus."""
-
-    categorical_columns = [
-        "Abbrev",
-        "Rep",
-        "Locality",
-        "Map_Ref",
-        "Latitude",
-        "Sp",
-    ]
-
-    numeric_columns = [
-        "Altitude",
-        "Rainfall",
-        "Frosts",
-        "Year",
-        "PMCno",
-        "DBH",
-        "Ht",
-        "Surv",
-        "Vig",
-        "Ins_res",
-        "Stem_Fm",
-        "Crown_Fm",
-        "Brnch_Fm",
-    ]
+    """Build the standard mixed-feature Eucalyptus preprocessor."""
 
     return ColumnTransformer([
         (
             "numeric",
             make_numeric_pipeline(scale),
-            numeric_columns,
+            EUCALYPTUS_NUMERIC_COLUMNS,
         ),
         (
             "categorical",
             make_categorical_pipeline(),
-            categorical_columns,
+            EUCALYPTUS_CATEGORICAL_COLUMNS,
         ),
     ])
 
 
+def build_eucalyptus_categorical_nb_preprocessor(X, n_bins=5):
+    """
+    Prepare Eucalyptus features for CategoricalNB.
+
+    Numerical features are discretised into quantile-based bins.
+    Categorical features are encoded as nonnegative integer codes.
+    """
+
+    numeric_columns = [
+        column
+        for column in EUCALYPTUS_NUMERIC_COLUMNS
+        if column in X.columns
+    ]
+
+    categorical_columns = [
+        column
+        for column in EUCALYPTUS_CATEGORICAL_COLUMNS
+        if column in X.columns
+    ]
+
+    numeric_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        (
+            "discretizer",
+            KBinsDiscretizer(
+                n_bins=n_bins,
+                encode="ordinal",
+                strategy="quantile",
+                quantile_method="linear",
+            ),
+        ),
+    ])
+
+    categorical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        (
+            "encoder",
+            OrdinalEncoder(
+                handle_unknown="use_encoded_value",
+                unknown_value=-1,
+            ),
+        ),
+        (
+            "shift_categories",
+            FunctionTransformer(
+                shift_category_codes,
+                validate=False,
+            ),
+        ),
+    ])
+
+    return ColumnTransformer([
+        ("numeric", numeric_pipeline, numeric_columns),
+        ("categorical", categorical_pipeline, categorical_columns),
+    ])
+
+
 # Newspaper Churn preprocessing
+
 
 def parse_range_midpoint(value):
     """Convert income, fee, or age ranges into numerical midpoints."""
@@ -185,7 +250,7 @@ def prepare_newspaper_features(X, age_strategy="onehot"):
 
 
 def build_newspaper_preprocessor(X, scale=True):
-    """Build preprocessing based on the prepared Newspaper data."""
+    """Build standard preprocessing based on prepared Newspaper data."""
 
     numeric_columns = X.select_dtypes(
         include=["number"]
@@ -210,6 +275,7 @@ def build_newspaper_preprocessor(X, scale=True):
 
 
 # Speech Authorship preprocessing
+
 
 def build_speech_preprocessor(
     method="raw",
@@ -252,10 +318,13 @@ def build_speech_preprocessor(
 
     if selection == "chi2":
         steps.append(
-            ("selection", SelectKBest(
-                score_func=chi2,
-                k=k,
-            ))
+            (
+                "selection",
+                SelectKBest(
+                    score_func=chi2,
+                    k=k,
+                ),
+            )
         )
 
     elif selection == "mutual_info":
@@ -267,14 +336,17 @@ def build_speech_preprocessor(
             )
 
         steps.append(
-            ("selection", SelectKBest(
-                score_func=partial(
-                    mutual_info_classif,
-                    discrete_features=True,
-                    random_state=42,
+            (
+                "selection",
+                SelectKBest(
+                    score_func=partial(
+                        mutual_info_classif,
+                        discrete_features=True,
+                        random_state=42,
+                    ),
+                    k=k,
                 ),
-                k=k,
-            ))
+            )
         )
 
     elif selection != "none":
@@ -289,6 +361,7 @@ def build_speech_preprocessor(
 
 
 # Parliament Voting preprocessing
+
 
 def replace_unknown_with_nan(X):
     """Replace the literal unknown category with missing values."""
@@ -356,6 +429,7 @@ def build_voting_preprocessor(unknown_strategy="category"):
 
 # Naive Bayes preprocessing helpers
 
+
 def convert_to_dense(X):
     """Convert sparse matrices into dense arrays for GaussianNB."""
 
@@ -389,23 +463,32 @@ def build_newspaper_categorical_nb_preprocessor(X, n_bins=5):
 
     numeric_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="median")),
-        ("discretizer", KBinsDiscretizer(
-            n_bins=n_bins,
-            encode="ordinal",
-            strategy="quantile",
-        )),
+        (
+            "discretizer",
+            KBinsDiscretizer(
+                n_bins=n_bins,
+                encode="ordinal",
+                strategy="quantile",
+            ),
+        ),
     ])
 
     categorical_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-        )),
-        ("shift_categories", FunctionTransformer(
-            shift_category_codes,
-            validate=False,
-        )),
+        (
+            "encoder",
+            OrdinalEncoder(
+                handle_unknown="use_encoded_value",
+                unknown_value=-1,
+            ),
+        ),
+        (
+            "shift_categories",
+            FunctionTransformer(
+                shift_category_codes,
+                validate=False,
+            ),
+        ),
     ])
 
     return ColumnTransformer([
@@ -429,14 +512,20 @@ def build_voting_categorical_nb_preprocessor():
 
     categorical_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-        )),
-        ("shift_categories", FunctionTransformer(
-            shift_category_codes,
-            validate=False,
-        )),
+        (
+            "encoder",
+            OrdinalEncoder(
+                handle_unknown="use_encoded_value",
+                unknown_value=-1,
+            ),
+        ),
+        (
+            "shift_categories",
+            FunctionTransformer(
+                shift_category_codes,
+                validate=False,
+            ),
+        ),
     ])
 
     return ColumnTransformer([
