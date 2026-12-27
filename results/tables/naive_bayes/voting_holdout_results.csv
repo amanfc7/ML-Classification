@@ -1,0 +1,5 @@
+dataset,configuration,classifier_parameters,training_time_seconds,accuracy,precision_macro,recall_macro,f1_macro,rank,is_best
+voting,CategoricalNB_alpha_0.5,"{""alpha"": 0.5, ""unknown_strategy"": ""category""}",0.005712704005418345,0.8305084745762712,0.8378226711560044,0.7436868686868686,0.737764196587726,1,True
+voting,CategoricalNB_alpha_0.1,"{""alpha"": 0.1, ""unknown_strategy"": ""category""}",0.006946919005713426,0.8135593220338984,0.7802469135802469,0.7335858585858586,0.7204000792236087,2,False
+voting,CategoricalNB_alpha_1.0,"{""alpha"": 1.0, ""unknown_strategy"": ""category""}",0.004938918005791493,0.7966101694915254,0.7821037169076385,0.6807239057239056,0.689784398607928,3,False
+voting,CategoricalNB_alpha_2.0,"{""alpha"": 2.0, ""unknown_strategy"": ""category""}",0.005762121989391744,0.7627118644067796,0.7081699346405228,0.5881313131313131,0.6092134042901306,4,False

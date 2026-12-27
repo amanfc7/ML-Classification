@@ -13,6 +13,7 @@ from src.preprocessing import (
     build_speech_preprocessor,
     build_voting_preprocessor,
 )
+from src.train_nb import train_all_naive_bayes
 
 
 def test_preprocessing(datasets):
@@ -319,6 +320,7 @@ def test_svm_configurations(datasets):
 
 
 def main():
+
     print("Loading datasets...")
     datasets = load_all_datasets()
 
@@ -340,6 +342,17 @@ def main():
 
     print("\nRunning SVM smoke tests...")
     test_svm_configurations(datasets)
+
+
+    # Naive Bayes experiments
+
+    print("\n" + "=" * 60)
+    print("STARTING NAIVE BAYES EXPERIMENTS")
+    print("=" * 60)
+
+    nb_results = train_all_naive_bayes(dataset_splits)
+
+    print("\nNaive Bayes experiments completed.")
 
     print("\nPipeline completed.")
 

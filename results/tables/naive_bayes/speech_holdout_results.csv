@@ -1,0 +1,11 @@
+dataset,configuration,classifier_parameters,training_time_seconds,accuracy,precision_macro,recall_macro,f1_macro,rank,is_best
+speech,MultinomialNB_raw_alpha_0.1,"{""alpha"": 0.1, ""representation"": ""raw""}",0.21062225999776274,0.7266666666666667,0.7159047619047618,0.716,0.6963015873015874,1,True
+speech,ComplementNB_tfidf_alpha_0.5_norm_False,"{""alpha"": 0.5, ""norm"": false, ""representation"": ""tfidf""}",0.16178972100897226,0.52,0.4848730158730159,0.49933333333333335,0.4677786657786658,2,False
+speech,ComplementNB_tfidf_alpha_1.0_norm_True,"{""alpha"": 1.0, ""norm"": true, ""representation"": ""tfidf""}",0.16678985800535884,0.5133333333333333,0.4547967032967033,0.4776666666666667,0.434062558356676,3,False
+speech,ComplementNB_tfidf_alpha_0.1_norm_False,"{""alpha"": 0.1, ""norm"": false, ""representation"": ""tfidf""}",0.17095664799853694,0.4666666666666667,0.44476190476190475,0.4493333333333333,0.4201486291486291,4,False
+speech,ComplementNB_raw_alpha_1.0_norm_True,"{""alpha"": 1.0, ""norm"": true, ""representation"": ""raw""}",0.2412613920023432,0.4533333333333333,0.44992773600668334,0.43200000000000005,0.40566699966699965,5,False
+speech,ComplementNB_raw_alpha_1.0_norm_False,"{""alpha"": 1.0, ""norm"": false, ""representation"": ""raw""}",0.2014808450039709,0.46,0.4189285714285715,0.44099999999999995,0.4038397158397158,6,False
+speech,ComplementNB_raw_alpha_0.1_norm_True,"{""alpha"": 0.1, ""norm"": true, ""representation"": ""raw""}",0.22154037300788332,0.42,0.4026666666666667,0.4003333333333333,0.3694053724053724,7,False
+speech,ComplementNB_raw_alpha_2.0_norm_True,"{""alpha"": 2.0, ""norm"": true, ""representation"": ""raw""}",0.22100401599891484,0.36666666666666664,0.4088333333333333,0.347,0.33960022148394237,8,False
+speech,MultinomialNB_raw_alpha_0.5,"{""alpha"": 0.5, ""representation"": ""raw""}",0.22361373099556658,0.35333333333333333,0.40701465201465203,0.3203333333333333,0.3148871128871129,9,False
+speech,MultinomialNB_tfidf_alpha_0.5,"{""alpha"": 0.5, ""representation"": ""tfidf""}",0.16076237600645982,0.19333333333333333,0.13640757872264722,0.15833333333333333,0.11564935064935065,10,False

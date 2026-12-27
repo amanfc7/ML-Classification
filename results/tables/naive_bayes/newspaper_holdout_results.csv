@@ -1,0 +1,9 @@
+dataset,configuration,classifier_parameters,training_time_seconds,accuracy,precision_macro,recall_macro,f1_macro,rank,is_best
+newspaper,CategoricalNB_age_onehot_alpha_0.1,"{""alpha"": 0.1, ""age_strategy"": ""onehot"", ""n_bins"": 5}",0.12196145398775116,0.7863618446984627,0.6638366237813752,0.6786787735782807,0.670357083951839,1,True
+newspaper,CategoricalNB_age_midpoint_alpha_0.1,"{""alpha"": 0.1, ""age_strategy"": ""midpoint"", ""n_bins"": 5}",0.13076979501056485,0.7847851793456839,0.6612122207136744,0.6753485703049601,0.6674440379130535,2,False
+newspaper,CategoricalNB_age_onehot_alpha_0.5,"{""alpha"": 0.5, ""age_strategy"": ""onehot"", ""n_bins"": 5}",0.10625593700387981,0.7839968466692945,0.6591585755703131,0.6717209110079796,0.6647675540123457,3,False
+newspaper,CategoricalNB_age_midpoint_alpha_0.5,"{""alpha"": 0.5, ""age_strategy"": ""midpoint"", ""n_bins"": 5}",0.1221873019967461,0.783208513992905,0.6579790824780419,0.6704483209033835,0.6635440779320987,4,False
+newspaper,CategoricalNB_age_midpoint_alpha_2.0,"{""alpha"": 2.0, ""age_strategy"": ""midpoint"", ""n_bins"": 5}",0.1134443570044823,0.7851793456838786,0.6590319984852788,0.6685271462480412,0.6633962177796637,5,False
+newspaper,CategoricalNB_age_onehot_alpha_1.0,"{""alpha"": 1.0, ""age_strategy"": ""onehot"", ""n_bins"": 5}",0.10143697199237067,0.783208513992905,0.6576804881141519,0.6696632978392554,0.6630520455217206,6,False
+newspaper,CategoricalNB_age_midpoint_alpha_1.0,"{""alpha"": 1.0, ""age_strategy"": ""midpoint"", ""n_bins"": 5}",0.11480379400018137,0.7824201813165156,0.656799589385771,0.6691757307987873,0.6623206018518519,7,False
+newspaper,CategoricalNB_age_onehot_alpha_2.0,"{""alpha"": 2.0, ""age_strategy"": ""onehot"", ""n_bins"": 5}",0.12745703899418004,0.783208513992905,0.6558789623174557,0.6649531594544867,0.6600554494425821,8,False
