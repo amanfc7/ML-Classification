@@ -15,6 +15,8 @@ from src.preprocessing import (
 )
 from src.train_nb import train_all_naive_bayes
 
+from src.train_svm import train_all_svm
+
 
 def test_preprocessing(datasets):
 
@@ -249,7 +251,6 @@ def test_naive_bayes(datasets):
     print("=" * 60)
 
 
-
 def test_svm_configurations(datasets):
 
     print("\n" + "=" * 60)
@@ -268,24 +269,36 @@ def test_svm_configurations(datasets):
             y = dataset["y"]
 
         if name == "newspaper":
-            configurations = get_svm_configurations(name, X)
+            configurations = get_svm_configurations(
+                name,
+                X_train=X,
+            )
         else:
             configurations = get_svm_configurations(name)
 
-        for config in configurations:
+        print(
+            "Available configurations:",
+            len(configurations),
+        )
 
-            model = config["pipeline"]
+        # Fit only one representative configuration
+        # as a smoke test. All configurations are tested
+        # in the actual experiments below.
 
-            model.fit(X, y)
+        config = configurations[0]
 
-            predictions = model.predict(X)
+        model = config["pipeline"]
 
-            assert len(predictions) == len(y)
+        model.fit(X, y)
 
-            print(f"OK: {config['name']}")
+        predictions = model.predict(X)
+
+        assert len(predictions) == len(y)
+
+        print(f"OK: {config['name']}")
 
     print("\n" + "=" * 60)
-    print("ALL SVM CONFIGURATIONS PASSED!")
+    print("SVM SMOKE TESTS COMPLETED!")
     print("=" * 60)
 
 
@@ -324,7 +337,18 @@ def main():
 
     print("\nNaive Bayes experiments completed.")
 
-    print("\nPipeline completed.")
+
+    # SVM experiments
+
+    print("\n" + "=" * 60)
+    print("STARTING SVM EXPERIMENTS")
+    print("=" * 60)
+
+    svm_results = train_all_svm(dataset_splits)
+
+    print("\nSVM experiments completed.")
+
+print("\nPipeline completed.")
 
 
 if __name__ == "__main__":
