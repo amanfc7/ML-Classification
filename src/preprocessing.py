@@ -1,4 +1,3 @@
-
 import re
 
 import numpy as np
@@ -31,7 +30,7 @@ from sklearn.feature_extraction.text import TfidfTransformer
 # General preprocessing helpers
 
 def make_one_hot_encoder():
-    """Create an encoder compatible with different sklearn versions."""
+    """Create a OneHotEncoder (requires scikit-learn >= 1.2)."""
 
     return OneHotEncoder(
         handle_unknown="ignore",
@@ -175,7 +174,9 @@ def prepare_newspaper_features(X, age_strategy="onehot"):
             X[column] = X[column].apply(parse_range_midpoint)
 
     if "Zip Code" in X.columns:
-        X["Zip Code"] = X["Zip Code"].astype(str)
+        X["Zip Code"] = X["Zip Code"].map(
+            lambda value: str(value) if pd.notna(value) else np.nan
+        )
 
     if age_strategy == "midpoint" and "Age range" in X.columns:
         X["Age range"] = X["Age range"].apply(parse_range_midpoint)

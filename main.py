@@ -1,6 +1,7 @@
 
 from src.data_loader import load_all_datasets, inspect_datasets
 from src.exploration import run_exploration
+from src.data_splitting import create_all_splits, inspect_splits
 from src.classifiers.naive_bayes import (
     get_naive_bayes_configurations
 )
@@ -318,24 +319,29 @@ def test_svm_configurations(datasets):
 
 
 def main():
-
-    print("Loading machine learning datasets...")
-
+    print("Loading datasets...")
     datasets = load_all_datasets()
 
-    print("\nAll datasets loaded successfully!")
-
-    print("\nRunning dataset exploration...")
-
+    print("\nInspecting datasets...")
     inspect_datasets(datasets)
 
+    print("\nRunning exploratory data analysis...")
     run_exploration(datasets)
 
+    print("\nCreating development/test splits...")
+    dataset_splits = create_all_splits()
+    inspect_splits(dataset_splits)
+
+    print("\nRunning preprocessing tests...")
     test_preprocessing(datasets)
 
+    print("\nRunning Naive Bayes smoke tests...")
     test_naive_bayes(datasets)
 
+    print("\nRunning SVM smoke tests...")
     test_svm_configurations(datasets)
+
+    print("\nPipeline completed.")
 
 
 if __name__ == "__main__":
