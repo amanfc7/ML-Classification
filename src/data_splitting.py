@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 import pandas as pd
@@ -18,9 +19,23 @@ def create_arff_split(dataset, dataset_name):
     X = dataset["X"]
     y = dataset["y"]
 
-    X_dev, X_test, y_dev, y_test = train_test_split(
+    # Preserve the original row identifiers.
+    # Newspaper has SubscriptionID; Eucalyptus has no ID,
+    # so its original DataFrame index is used instead.
+    if dataset_name == "newspaper":
+        row_ids = X["SubscriptionID"].copy()
+    else:
+        row_ids = pd.Series(
+            X.index,
+            index=X.index,
+            name="ID"
+        )
+
+    # Split features, labels and IDs together to preserve row alignment.
+    X_dev, X_test, y_dev, y_test, ids_dev, ids_test = train_test_split(
         X,
         y,
+        row_ids,
         test_size=TEST_SIZE,
         random_state=RANDOM_STATE,
         stratify=y
@@ -28,22 +43,40 @@ def create_arff_split(dataset, dataset_name):
 
     SPLITS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Development file: features + labels, for model training and validation
+    # Development file: ID + features + target.
     dev_data = X_dev.copy()
-    dev_data[y.name] = y_dev
 
-    # Test file: features only, for model evaluation (labels are saved separately)
+    if dataset_name == "newspaper":
+        dev_data = dev_data.drop(columns=["SubscriptionID"])
+
+    dev_data.insert(0, "ID", ids_dev.to_numpy())
+    dev_data[y.name] = y_dev.to_numpy()
+
+    # Test feature file: ID + features, without target.
+    test_data = X_test.copy()
+
+    if dataset_name == "newspaper":
+        test_data = test_data.drop(columns=["SubscriptionID"])
+
+    test_data.insert(0, "ID", ids_test.to_numpy())
+
+    # Test label file: ID + original target column name.
+    test_labels = pd.DataFrame({
+        "ID": ids_test.to_numpy(),
+        y.name: y_test.to_numpy()
+    })
+
     dev_path = SPLITS_DIR / f"{dataset_name}_dev.csv"
     test_path = SPLITS_DIR / f"{dataset_name}_test.csv"
     labels_path = SPLITS_DIR / f"{dataset_name}_test_labels.csv"
 
     dev_data.to_csv(dev_path, index=False)
-    X_test.to_csv(test_path, index=False)
-    y_test.to_frame().to_csv(labels_path, index=False)
+    test_data.to_csv(test_path, index=False)
+    test_labels.to_csv(labels_path, index=False)
 
     print(f"Saved development data: {dev_path}")
-    print(f"Saved test features (no target): {test_path}")
-    print(f"Saved test labels separately: {labels_path}")
+    print(f"Saved test features with IDs: {test_path}")
+    print(f"Saved test labels with IDs: {labels_path}")
 
     return {
         "name": dataset_name,
@@ -51,7 +84,10 @@ def create_arff_split(dataset, dataset_name):
         "y_dev": y_dev,
         "X_test": X_test,
         "y_test": y_test,
+        "test_ids": ids_test,
+        "target": y.name,
     }
+
 
 def prepare_kaggle_split(dataset, dataset_name):
     """Use the original Kaggle training and test datasets."""

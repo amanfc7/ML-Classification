@@ -1,4 +1,4 @@
-SubscriptionID,HH Income,Home Ownership,Ethnicity,dummy for Children,Year Of Residence,Age range,Language,Address,State,City,County,Zip Code,weekly fee,Deliveryperiod,Nielsen Prizm,reward program,Source Channel,Subscriber
+ID,HH Income,Home Ownership,Ethnicity,dummy for Children,Year Of Residence,Age range,Language,Address,State,City,County,Zip Code,weekly fee,Deliveryperiod,Nielsen Prizm,reward program,Source Channel,Subscriber
 110586355,"$  40,000 - $49,999",OWNER,Egyptian,N,7,70-74,English,1134 MISSION DR,CA,COSTA MESA,ORANGE,92626,$2.00 - $2.99,Fri-Sun,MW,0,CustCall,NO
 181427939,"$100,000 - $124,999",RENTER,English,N,1,25-29,English,3100 PARK AVE APT 2203,CA,TUSTIN,ORANGE,92782,$0.01 - $0.50,SunOnly,YW,0,Partner,NO
 120030829,"$125,000 - $149,999",OWNER,Indian,N,23,65-69,Hindi,814 E BASTANCHURY RD,CA,PLACENTIA,ORANGE,92870,$0.01 - $0.50,SunOnly,YW,0,CustCall,YES

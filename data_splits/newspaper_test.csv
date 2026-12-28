@@ -1,4 +1,4 @@
-SubscriptionID,HH Income,Home Ownership,Ethnicity,dummy for Children,Year Of Residence,Age range,Language,Address,State,City,County,Zip Code,weekly fee,Deliveryperiod,Nielsen Prizm,reward program,Source Channel
+ID,HH Income,Home Ownership,Ethnicity,dummy for Children,Year Of Residence,Age range,Language,Address,State,City,County,Zip Code,weekly fee,Deliveryperiod,Nielsen Prizm,reward program,Source Channel
 180323448,"$400,000 - $499,999",OWNER,English,Y,19,50-54,English,10 VIAGGIO LN,CA,FOOTHILL RANCH,ORANGE,92610,$2.00 - $2.99,7Day,FW,0,Internet
 170579340,"$  40,000 - $49,999",OWNER,French,N,1,45-49,English,1485 W WOODCREST AVE,CA,FULLERTON,ORANGE,92833,$4.00 - $4.99,7Day,FM,0,TeleIn
 180463138,"$500,000 Plus",OWNER,Arab,Y,11,40-44,English,28742 WALNUT GRV,CA,MISSION VIEJO,ORANGE,92692,$0.01 - $0.50,Thu-Sun,MW,0,Internet
