@@ -114,6 +114,9 @@ def load_all_datasets():
         test_filename="ParliamentVotingID.shuf.tes.csv",
     )
 
+    # Set outliers to None
+    X = datasets["eucalyptus"]["X"]
+    X.loc[X["DBH"] > 1000, "DBH"] = None
     return datasets
 
 
