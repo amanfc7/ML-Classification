@@ -1,12 +1,8 @@
-
 from pathlib import Path
-
 import pandas as pd
 import matplotlib.pyplot as plt
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
 
 def create_output_directories():
     """Create output directories only when needed."""
