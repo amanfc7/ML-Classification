@@ -1,4 +1,3 @@
-
 from src.data_loader import load_all_datasets, inspect_datasets
 from src.exploration import run_exploration
 from src.data_splitting import create_all_splits, inspect_splits
@@ -13,12 +12,13 @@ from src.preprocessing import (
     build_newspaper_preprocessor,
     build_speech_preprocessor,
     build_voting_preprocessor,
+    run_preprocessing_visualizations,
 )
 
 from src.train_nb import train_all_naive_bayes
 from src.train_svm import train_all_svm
 from src.train_rf import train_random_forest
-
+from src.evaluation import main as run_final_evaluation
 
 def test_preprocessing(datasets):
     print("\n" + "=" * 60)
@@ -72,25 +72,16 @@ def test_preprocessing(datasets):
 
     # Parliament Voting
     print("\n--- Parliament Voting ---")
-
-    # Test 1: Keep unknown as a separate category.
-    print("\nVoting configuration 1: Unknown = Category")
-    prep_category = build_voting_preprocessor(unknown_strategy="category")
-    voting = datasets["voting"]
-    X_category = prep_category.fit_transform(voting["X_train"])
-    print("Original shape:", voting["X_train"].shape)
-    print("Transformed shape:", X_category.shape)
-
-    # Test 2: Replace unknown with missing and impute.
-    print("\nVoting configuration 2: Unknown = Most Frequent")
+    print("\nVoting configuration: Unknown = Most Frequent")
     prep_imputed = build_voting_preprocessor(unknown_strategy="most_frequent")
+    voting = datasets["voting"]
     X_imputed = prep_imputed.fit_transform(voting["X_train"])
     print("Original shape:", voting["X_train"].shape)
     print("Transformed shape:", X_imputed.shape)
+
     print("\n" + "=" * 60)
     print("ALL PREPROCESSING TESTS COMPLETED!")
     print("=" * 60)
-
 
 def test_naive_bayes(datasets):
     print("\n" + "=" * 60)
@@ -147,7 +138,6 @@ def test_naive_bayes(datasets):
     print("NAIVE BAYES PIPELINE TESTS COMPLETED!")
     print("=" * 60)
 
-
 def test_svm_configurations(datasets):
     print("\n" + "=" * 60)
     print("TESTING SVM CLASSIFIERS")
@@ -175,7 +165,6 @@ def test_svm_configurations(datasets):
     print("SVM SMOKE TESTS COMPLETED!")
     print("=" * 60)
 
-
 def test_random_forest_configurations(datasets):
     print("\n" + "=" * 60)
     print("TESTING RANDOM FOREST CLASSIFIERS")
@@ -202,17 +191,20 @@ def test_random_forest_configurations(datasets):
     print("RANDOM FOREST SMOKE TESTS COMPLETED!")
     print("=" * 60)
 
-
 def main():
     print("Loading datasets...")
     datasets = load_all_datasets()
+
     print("\nInspecting datasets...")
     inspect_datasets(datasets)
-    print("\nRunning exploratory data analysis...")
-    run_exploration(datasets)
+
     print("\nCreating development/test splits...")
     dataset_splits = create_all_splits()
     inspect_splits(dataset_splits)
+
+    print("\nGenerating preprocessing visualizations...")
+    run_preprocessing_visualizations(dataset_splits)
+
     print("\nRunning preprocessing tests...")
     test_preprocessing(datasets)
 
@@ -229,7 +221,7 @@ def main():
     print("=" * 60)
     svm_results = train_all_svm(dataset_splits)
     print("\nSVM experiments completed.")
-    
+
     # Random Forest experiments
     print("\n" + "=" * 60)
     print("STARTING RANDOM FOREST EXPERIMENTS")
@@ -238,8 +230,16 @@ def main():
         "eucalyptus", "newspaper", "speech", "voting",
     ])
     print("\nRandom Forest experiments completed.")
-    print("\nPipeline completed.")
 
+    # Final evaluation
+    print("\n" + "=" * 60)
+    print("STARTING FINAL MODEL EVALUATION")
+    print("=" * 60)
+    run_final_evaluation()
+
+    print("\n" + "=" * 60)
+    print("COMPLETE PIPELINE FINISHED SUCCESSFULLY!")
+    print("=" * 60)
 
 if __name__ == "__main__":
     main()

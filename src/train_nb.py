@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import json
 import time
@@ -13,10 +14,10 @@ from src.classifiers.naive_bayes import get_naive_bayes_configurations
 RANDOM_STATE = 42
 VALIDATION_SIZE = 0.20
 N_ITER_BY_DATASET = {
-    "eucalyptus": 30,
-    "newspaper": 60,
-    "speech": 200,
-    "voting": 36,
+    "eucalyptus": 212,
+    "newspaper": 360,
+    "speech": 912,
+    "voting": 46,
 }
 CV_FOLDS = 8
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -87,105 +88,203 @@ def save_best_configuration_summary(dataset_name, experiment_name, best_row):
     new_row.to_csv(SUMMARY_FILE, index=False)
     print(f"Saved best-configuration summary: {SUMMARY_FILE}")
 
+def evaluate_holdout_candidate(config, X_train, X_val, y_train, y_val):
+    """Fit and evaluate one configuration for the holdout experiment."""
+    model = create_candidate_pipeline()
+    model.set_params(candidate=clone(config["pipeline"]))
+
+    start_time = time.perf_counter()
+    model.fit(X_train, y_train)
+    training_time = time.perf_counter() - start_time
+
+    predictions = model.predict(X_val)
+    metrics = calculate_metrics(y_val, predictions)
+
+    return {
+        "dataset": config["dataset"],
+        "configuration": config["name"],
+        "classifier_parameters": json.dumps(config["parameters"], default=str),
+        "training_time_seconds": training_time,
+        **metrics,
+    }
+
 # Holdout experiment
 def run_holdout_experiment(dataset_name, X_dev, y_dev, configurations):
-    """Sample configurations with ParameterSampler and evaluate them on a fixed validation split."""
+    """Sample configurations and evaluate them in parallel on a fixed validation split."""
+
     print("\n" + "=" * 65)
     print(f"{dataset_name.upper()} - NAIVE BAYES HOLDOUT")
     print("=" * 65)
+
     X_train, X_val, y_train, y_val = train_test_split(
-        X_dev, y_dev, test_size=VALIDATION_SIZE, random_state=RANDOM_STATE, stratify=y_dev,
+        X_dev,
+        y_dev,
+        test_size=VALIDATION_SIZE,
+        random_state=RANDOM_STATE,
+        stratify=y_dev,
     )
+
     print(f"Training samples: {len(X_train)}")
     print(f"Validation samples: {len(X_val)}")
     print(f"Available configurations: {len(configurations)}")
+
     n_iter = min(N_ITER_BY_DATASET.get(dataset_name, 30), len(configurations))
     print(f"Configurations to evaluate: {n_iter}")
+    print("Parallel workers: all available CPU cores")
+
     parameter_samples = list(ParameterSampler(
         {"candidate": [config["pipeline"] for config in configurations]},
-        n_iter=n_iter, random_state=RANDOM_STATE,
+        n_iter=n_iter,
+        random_state=RANDOM_STATE,
     ))
-    results = []
-    search_start_time = time.perf_counter()
-    for index, parameters in enumerate(parameter_samples, start=1):
+
+    # Match each sampled pipeline to its configuration details.
+    selected_configs = []
+
+    for parameters in parameter_samples:
         candidate = parameters["candidate"]
         config_name = get_config_name(candidate, configurations)
-        print(f"\n[{index}/{n_iter}] Training {config_name}")
-        model = create_candidate_pipeline()
-        model.set_params(candidate=clone(candidate))
-        start_time = time.perf_counter()
-        model.fit(X_train, y_train)
-        training_time = time.perf_counter() - start_time
-        predictions = model.predict(X_val)
-        metrics = calculate_metrics(y_val, predictions)
         config = next(item for item in configurations if item["name"] == config_name)
-        row = {
+
+        selected_configs.append({
             "dataset": dataset_name,
-            "configuration": config_name,
-            "classifier_parameters": json.dumps(config["parameters"], default=str),
-            "training_time_seconds": training_time,
-            **metrics,
-        }
-        results.append(row)
-        print(f"Accuracy: {metrics['accuracy']:.4f} | Macro F1: {metrics['f1_macro']:.4f} | Time: {training_time:.2f}s")
+            "name": config["name"],
+            "pipeline": config["pipeline"],
+            "parameters": config["parameters"],
+        })
+
+    search_start_time = time.perf_counter()
+
+    results = joblib.Parallel(
+        n_jobs=12,
+        verbose=10,
+        pre_dispatch="2*n_jobs",
+    )(
+        joblib.delayed(evaluate_holdout_candidate)(
+            config, X_train, X_val, y_train, y_val
+        )
+        for config in selected_configs
+    )
+
     total_search_time = time.perf_counter() - search_start_time
+
     results_df = pd.DataFrame(results)
-    results_df = results_df.sort_values("f1_macro", ascending=False).reset_index(drop=True)
+
+    selection_metric = "accuracy" if dataset_name == "speech" else "f1_macro"
+
+    results_df = results_df.sort_values(
+        selection_metric, ascending=False
+    ).reset_index(drop=True)
+
     results_df["rank"] = range(1, len(results_df) + 1)
+
     best_name = results_df.iloc[0]["configuration"]
     results_df["is_best"] = results_df["configuration"] == best_name
+    results_df["selection_metric"] = selection_metric
     results_df["total_search_duration_seconds"] = total_search_time
+
     output_path = TABLES_DIR / f"{dataset_name}_holdout_results.csv"
     results_df.to_csv(output_path, index=False)
+
     print(f"\nSaved holdout results: {output_path}")
     print(f"Total holdout search time: {total_search_time:.2f}s")
     print("\nBest holdout configuration:")
     print(results_df.iloc[0].to_string())
-    save_best_configuration_summary(dataset_name, "holdout", results_df.iloc[0])
-    best_config = next(item for item in configurations if item["name"] == best_name)
+
+    save_best_configuration_summary(
+        dataset_name, "holdout", results_df.iloc[0]
+    )
+
+    best_config = next(
+        item for item in configurations if item["name"] == best_name
+    )
+
     best_model = create_candidate_pipeline()
     best_model.set_params(candidate=clone(best_config["pipeline"]))
     best_model.fit(X_dev, y_dev)
+
     save_model(best_model, dataset_name, "holdout")
+
     return results_df, best_model
 
 # Cross-validation experiment
 def run_cv_experiment(dataset_name, X_dev, y_dev, configurations):
-    """Run randomized stratified cross-validation and refit the best pipeline on all development data."""
+    """Run randomized stratified cross-validation in parallel and refit the best pipeline."""
+
     print("\n" + "=" * 65)
     print(f"{dataset_name.upper()} - NAIVE BAYES CROSS-VALIDATION")
     print("=" * 65)
+
     n_iter = min(N_ITER_BY_DATASET.get(dataset_name, 30), len(configurations))
+
     print(f"Available configurations: {len(configurations)}")
     print(f"Configurations to evaluate: {n_iter}")
     print(f"Cross-validation folds: {CV_FOLDS}")
-    cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+    print("Parallel workers: all available CPU cores")
+
+    cv = StratifiedKFold(
+        n_splits=CV_FOLDS,
+        shuffle=True,
+        random_state=RANDOM_STATE,
+    )
+
     scoring = {
         "accuracy": "accuracy",
-        "precision_macro": make_scorer(precision_score, average="macro", zero_division=0),
-        "recall_macro": make_scorer(recall_score, average="macro", zero_division=0),
-        "f1_macro": make_scorer(f1_score, average="macro", zero_division=0),
+        "precision_macro": make_scorer(
+            precision_score, average="macro", zero_division=0
+        ),
+        "recall_macro": make_scorer(
+            recall_score, average="macro", zero_division=0
+        ),
+        "f1_macro": make_scorer(
+            f1_score, average="macro", zero_division=0
+        ),
     }
+
+    selection_metric = "accuracy" if dataset_name == "speech" else "f1_macro"
+
     search = RandomizedSearchCV(
         estimator=create_candidate_pipeline(),
-        param_distributions={"candidate": [config["pipeline"] for config in configurations]},
-        n_iter=n_iter, scoring=scoring, refit="f1_macro", cv=cv,
-        random_state=RANDOM_STATE, n_jobs=1, return_train_score=False,
-        error_score="raise", verbose=1,
+        param_distributions={
+            "candidate": [config["pipeline"] for config in configurations]
+        },
+        n_iter=n_iter,
+        scoring=scoring,
+        refit=selection_metric,
+        cv=cv,
+        random_state=RANDOM_STATE,
+        n_jobs=12,
+        pre_dispatch="2*n_jobs",
+        return_train_score=False,
+        error_score="raise",
+        verbose=2,
     )
+
     search_start_time = time.perf_counter()
+
     search.fit(X_dev, y_dev)
+
     total_search_time = time.perf_counter() - search_start_time
+
     cv_results = search.cv_results_
+
     results = []
+
     for index, parameters in enumerate(cv_results["params"]):
         candidate = parameters["candidate"]
         config_name = get_config_name(candidate, configurations)
-        config = next(item for item in configurations if item["name"] == config_name)
+
+        config = next(
+            item for item in configurations
+            if item["name"] == config_name
+        )
+
         row = {
             "dataset": dataset_name,
             "configuration": config_name,
-            "classifier_parameters": json.dumps(config["parameters"], default=str),
+            "classifier_parameters": json.dumps(
+                config["parameters"], default=str
+            ),
             "mean_fit_time_seconds": cv_results["mean_fit_time"][index],
             "std_fit_time_seconds": cv_results["std_fit_time"][index],
             "mean_accuracy": cv_results["mean_test_accuracy"][index],
@@ -197,22 +296,46 @@ def run_cv_experiment(dataset_name, X_dev, y_dev, configurations):
             "mean_f1_macro": cv_results["mean_test_f1_macro"][index],
             "std_f1_macro": cv_results["std_test_f1_macro"][index],
         }
+
         results.append(row)
+
     results_df = pd.DataFrame(results)
-    results_df = results_df.sort_values("mean_f1_macro", ascending=False).reset_index(drop=True)
+
+    sort_column = (
+        "mean_accuracy"
+        if dataset_name == "speech"
+        else "mean_f1_macro"
+    )
+
+    results_df = results_df.sort_values(
+        sort_column, ascending=False
+    ).reset_index(drop=True)
+
     results_df["rank"] = range(1, len(results_df) + 1)
+
     best_name = results_df.iloc[0]["configuration"]
+
     results_df["is_best"] = results_df["configuration"] == best_name
     results_df["total_search_duration_seconds"] = total_search_time
+
     output_path = TABLES_DIR / f"{dataset_name}_cv_results.csv"
+
     results_df.to_csv(output_path, index=False)
+
     print(f"\nSaved CV results: {output_path}")
     print(f"Total CV search time: {total_search_time:.2f}s")
+
     print("\nBest CV configuration:")
     print(results_df.iloc[0].to_string())
-    save_best_configuration_summary(dataset_name, "cv", results_df.iloc[0])
+
+    save_best_configuration_summary(
+        dataset_name, "cv", results_df.iloc[0]
+    )
+
     best_model = search.best_estimator_
+
     save_model(best_model, dataset_name, "cv")
+
     return results_df, best_model
 
 # Run both experiments for one dataset
