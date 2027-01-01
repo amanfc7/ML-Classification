@@ -139,7 +139,7 @@ def run_holdout_experiment(dataset_name, X_dev, y_dev, configurations, tables_di
     print("Parallel workers: all available CPU cores")
     search_start_time = time.perf_counter()
     results = joblib.Parallel(
-        n_jobs=12,
+        n_jobs=-1,
         verbose=10,
         pre_dispatch="2*n_jobs",
     )(
@@ -202,7 +202,7 @@ def run_cv_experiment(dataset_name, X_dev, y_dev, configurations, tables_dir=Non
         scoring=scoring,
         refit=selection_metric,
         cv=cv,
-        n_jobs=12,
+        n_jobs=-1,
         pre_dispatch="2*n_jobs",
         return_train_score=False,
         error_score="raise",
